@@ -85,7 +85,7 @@ final class CommandPanelFit {
         let p = CommandBoxPanel.make(size: host.view.frame.size)
         p.contentViewController = host
         p.setContentSize(host.view.frame.size)
-        p.title = "Freefall"
+        p.title = AppFlavor.name
         p.titleVisibility = .hidden
         p.titlebarAppearsTransparent = true
         p.level = .floating

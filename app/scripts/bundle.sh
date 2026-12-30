@@ -16,6 +16,12 @@
 #                                      exactly one, else a self-signed one that
 #                                      local-identity.sh creates in its own keychain.
 #                                      FREEFALL_LOCAL_SIGN=1 is the older name.
+#   FREEFALL_DEV=1 scripts/bundle.sh  "Freefall Dev.app" (bundle id ai.freefall.app.dev,
+#                                      `make app-dev`): a source build that macOS lists
+#                                      apart from an installed Freefall.app, with its
+#                                      own permissions and settings. Keys (Keychain
+#                                      service ai.freefall.app), history, app notes,
+#                                      config and logs are shared; run one at a time.
 #   FREEFALL_SIGNING=adhoc (the default here, and `make app-adhoc`)
 #                                      ad-hoc signature: every rebuild drops the
 #                                      permissions. The DMG build (scripts/build_dmg.sh)
@@ -29,6 +35,15 @@ cd "$(dirname "$0")/.."
 CONFIG="${FREEFALL_CONFIG:-release}"
 SIGN_ID="${FREEFALL_SIGN_ID:-}"
 OUT="build"
+# The app's bundle name and id: a dev build is told apart by macOS (privacy
+# permissions, settings) and by its name in the menu bar and System Settings.
+if [ "${FREEFALL_DEV:-0}" = 1 ]; then
+  APP_NAME="Freefall Dev"
+  APP_ID="ai.freefall.app.dev"
+else
+  APP_NAME="Freefall"
+  APP_ID=""
+fi
 # A secure timestamp needs a certificate Apple's timestamp server accepts; a local one has none.
 TIMESTAMP="--timestamp"
 SIGN_KC=""
@@ -105,12 +120,18 @@ swift build -c "$CONFIG" --product freefall-client
 BIN="$(swift build -c "$CONFIG" --show-bin-path)"
 
 make_app() {
-  name="$1"; exe="$2"; plist="$3"; ents="$4"; icon="${5:-}"
-  app="$OUT/$name.app"
+  name="$1"; exe="$2"; plist="$3"; ents="$4"; icon="${5:-}"; bundle="${6:-$1}"
+  app="$OUT/$bundle.app"
   rm -rf "$app"
   mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
   cp "$BIN/$exe" "$app/Contents/MacOS/$name"
   cp "$plist" "$app/Contents/Info.plist"
+  if [ "$name" = Freefall ] && [ -n "$APP_ID" ]; then
+    # Before signing: the signature seals Info.plist. The executable keeps its name.
+    plutil -replace CFBundleIdentifier -string "$APP_ID" "$app/Contents/Info.plist"
+    plutil -replace CFBundleName -string "$APP_NAME" "$app/Contents/Info.plist"
+    plutil -replace CFBundleDisplayName -string "$APP_NAME" "$app/Contents/Info.plist"
+  fi
   if [ -n "$icon" ]; then
     cp "$icon" "$app/Contents/Resources/$(basename "$icon")"
   fi
@@ -130,7 +151,14 @@ make_app() {
 }
 
 mkdir -p "$OUT"
-make_app "Freefall" FreefallApp Resources/Freefall-Info.plist Resources/Freefall.entitlements Resources/AppIcon.icns
+ICON="Resources/AppIcon.icns"
+if [ -n "$APP_ID" ]; then
+  # The same Drop with a DEV band (the file keeps its name: CFBundleIconFile).
+  mkdir -p "$OUT/dev-icon"
+  FREEFALL_ICON_DEV=1 swift scripts/make_icon.swift "$OUT/dev-icon/AppIcon.icns" >/dev/null
+  ICON="$OUT/dev-icon/AppIcon.icns"
+fi
+make_app "Freefall" FreefallApp Resources/Freefall-Info.plist Resources/Freefall.entitlements "$ICON" "$APP_NAME"
 make_app "FixtureApp" FixtureApp Resources/FixtureApp-Info.plist Resources/FixtureApp.entitlements
 # Headless client next to the apps, same signature.
 cp "$BIN/freefall-client" "$OUT/freefall-client"
@@ -140,8 +168,8 @@ else
   codesign --force --options runtime --sign - "$OUT/freefall-client"
 fi
 
-plutil -lint "$OUT/Freefall.app/Contents/Info.plist" "$OUT/FixtureApp.app/Contents/Info.plist" >/dev/null
-echo "==> done: $OUT/Freefall.app $OUT/FixtureApp.app $OUT/freefall-client"
+plutil -lint "$OUT/$APP_NAME.app/Contents/Info.plist" "$OUT/FixtureApp.app/Contents/Info.plist" >/dev/null
+echo "==> done: $OUT/$APP_NAME.app $OUT/FixtureApp.app $OUT/freefall-client"
 if [ -z "$SIGN_ID" ]; then
   echo "    signing: ad hoc. Each rebuild drops macOS permissions (Screen Recording, Accessibility, Microphone)."
   echo "    make app signs with a stable identity so they stay; FREEFALL_SIGN_ID signs with a Developer ID (docs/app.md)."

@@ -86,10 +86,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         u.start()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = StatusIcon.image(running: false)
+        if AppFlavor.isDev {
+            // A source build next to an installed Freefall: say which one this is.
+            item.length = NSStatusItem.variableLength
+            item.button?.imagePosition = .imageLeading
+            item.button?.attributedTitle = NSAttributedString(string: "DEV", attributes: [
+                .font: NSFont.systemFont(ofSize: 9, weight: .heavy), .baselineOffset: 1,
+            ])
+        }
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        item.button?.setAccessibilityLabel("Freefall")
+        item.button?.setAccessibilityLabel(AppFlavor.name)
         statusItem = item
 
         popover.behavior = .transient
@@ -488,7 +496,7 @@ enum AppWindows {
     static func make(_ name: String, state: AppState, onboardingDone: @escaping () -> Void = {}) -> NSWindow {
         let view: AnyView
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable]
-        var title = "Freefall"
+        var title = AppFlavor.name
         switch name {
         case "onboarding":
             // A first run picks up where it left off (a relaunch for Screen
@@ -615,4 +623,13 @@ if let i = argv.firstIndex(of: "--render-onboarding"), i + 1 < argv.count {
     app.delegate = delegate
     app.setActivationPolicy(.accessory)
     withExtendedLifetime(delegate) { app.run() }
+}
+
+/// Which build this is: "Freefall Dev" (bundle id ai.freefall.app.dev, from
+/// `make app-dev`) or the app itself. Only the name and the DEV marks differ:
+/// the dev build has its own permissions and settings, and shares History,
+/// the config and the brain with the installed app.
+enum AppFlavor {
+    static let isDev = Bundle.main.bundleIdentifier?.hasSuffix(".dev") == true
+    static let name = isDev ? "Freefall Dev" : "Freefall"
 }

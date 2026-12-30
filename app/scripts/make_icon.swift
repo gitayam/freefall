@@ -1,11 +1,13 @@
 #!/usr/bin/env swift
 // Generate Freefall's macOS AppIcon.icns from the brand Drop geometry.
 // Usage: swift app/scripts/make_icon.swift [output.icns]
+// FREEFALL_ICON_DEV=1 adds a yellow DEV band, for "Freefall Dev" builds (make app-dev).
 import AppKit
 import CoreGraphics
 import Foundation
 
 let outPath = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "app/Resources/AppIcon.icns"
+let devBand = ProcessInfo.processInfo.environment["FREEFALL_ICON_DEV"] == "1"
 
 func color(_ hex: UInt32, alpha: CGFloat = 1.0) -> CGColor {
     CGColor(
@@ -158,6 +160,27 @@ func drawIcon(size px: Int) -> NSBitmapImageRep {
     ctx.setStrokeColor(color(0xFFFFFF, alpha: 0.25))
     ctx.setLineWidth(max(0.75, s * 0.005))
     ctx.strokePath()
+
+    if devBand {
+        // A dev build: a band across the bottom of the squircle, so the Dock,
+        // Finder, Spotlight and System Settings never show it as the real app.
+        // The canvas is flipped (y grows down): the band sits at the bottom.
+        let band = CGRect(x: 0, y: s * 0.75, width: s, height: s * 0.25)
+        ctx.setFillColor(color(0xFACC15))
+        ctx.fill(band)
+        if px >= 32 {
+            let font = CTFontCreateWithName("Helvetica-Bold" as CFString, s * 0.115, nil)
+            let text = NSAttributedString(string: "DEV", attributes: [
+                NSAttributedString.Key(kCTFontAttributeName as String): font,
+                NSAttributedString.Key(kCTForegroundColorAttributeName as String): color(0x111111),
+            ])
+            let line = CTLineCreateWithAttributedString(text)
+            let w = CTLineGetTypographicBounds(line, nil, nil, nil)
+            ctx.textMatrix = CGAffineTransform(scaleX: 1, y: -1)  // upright text on the flipped canvas
+            ctx.textPosition = CGPoint(x: (s - CGFloat(w)) / 2, y: s * 0.868)
+            CTLineDraw(line, ctx)
+        }
+    }
 
     ctx.restoreGState()  // unclip squircle
     NSGraphicsContext.restoreGraphicsState()

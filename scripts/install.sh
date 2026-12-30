@@ -5,6 +5,9 @@
 #   scripts/install.sh --debug    faster debug build of the app
 #   scripts/install.sh --brain    only the Python brain (no Swift build)
 #   scripts/install.sh --open     open Freefall.app when done
+#   FREEFALL_DEV=1 scripts/install.sh
+#                                 "Freefall Dev.app", told apart from an installed
+#                                 Freefall.app (make app-dev; app/scripts/bundle.sh)
 #   FREEFALL_SIGNING=adhoc scripts/install.sh
 #                                 ad-hoc signature (make app-adhoc)
 #
@@ -20,6 +23,7 @@
 set -eu
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+if [ "${FREEFALL_DEV:-0}" = 1 ]; then APP_NAME="Freefall Dev"; else APP_NAME="Freefall"; fi
 
 APP_BUILD=1
 OPEN=0
@@ -28,7 +32,7 @@ for arg in "$@"; do
     --debug) FREEFALL_CONFIG=debug; export FREEFALL_CONFIG ;;
     --brain) APP_BUILD=0 ;;
     --open) OPEN=1 ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) echo "unknown option: $arg (see --help)"; exit 2 ;;
   esac
 done
@@ -98,15 +102,27 @@ if [ "$APP_BUILD" = 1 ]; then
   # A source build keeps its permissions across rebuilds unless told otherwise.
   FREEFALL_SIGNING="${FREEFALL_SIGNING:-stable}" "$ROOT/app/scripts/bundle.sh"
 fi
+APP_PATH="$ROOT/app/build/$APP_NAME.app"
+if [ "$APP_BUILD" = 1 ] && [ "${FREEFALL_DEV:-0}" = 1 ]; then
+  # Where Spotlight, Launchpad and the System Settings + button find it. Moved,
+  # not copied: two copies with one bundle id confuse Launch Services.
+  step "$APP_NAME.app -> ~/Applications"
+  mkdir -p "$HOME/Applications"
+  pkill -f "$HOME/Applications/$APP_NAME.app/Contents/MacOS/" 2>/dev/null && sleep 1 || true
+  rm -rf "$HOME/Applications/$APP_NAME.app"
+  mv "$APP_PATH" "$HOME/Applications/"
+  APP_PATH="$HOME/Applications/$APP_NAME.app"
+  echo "    $APP_PATH"
+fi
 
 # ---------------------------------------------------------------- done
 END=$(date +%s)
 step "Ready in $((END - START)) s"
 if [ "$APP_BUILD" = 1 ]; then
-  echo "    open app/build/Freefall.app     the app starts its brain by itself"
+  echo "    open \"$APP_PATH\"     the app starts its brain by itself"
 fi
 echo "    make doctor                     check permissions and keys, with fixes in plain words"
 echo "    make brain                      run the brain by hand (for the CLI or another client)"
 if [ "$OPEN" = 1 ] && [ "$APP_BUILD" = 1 ]; then
-  open "$ROOT/app/build/Freefall.app"
+  open "$APP_PATH"
 fi

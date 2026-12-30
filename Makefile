@@ -2,13 +2,14 @@
 PY := .venv/bin/python
 CLI := $(PY) -m freefall.cli
 
-.PHONY: app app-debug app-stable app-adhoc forget-signing brain-only open brain doctor demo dmg dmg-check test test-python test-swift clean help
+.PHONY: app app-debug app-stable app-adhoc app-dev open-dev forget-signing brain-only open brain doctor demo dmg dmg-check test test-python test-swift clean help
 
 help:
 	@echo "make app         Python brain + Freefall.app in one go (scripts/install.sh), signed with a"
 	@echo "                 stable identity so rebuilds keep macOS permissions (the build says which)"
 	@echo "make app-debug   same, with a faster debug build of the app"
 	@echo "make app-adhoc   same as make app, ad-hoc signed (permissions drop on each rebuild)"
+	@echo "make app-dev     same as make app, built as \"Freefall Dev\" (its own permissions; app/scripts/bundle.sh)"
 	@echo "make forget-signing  delete the local signing identity make app created (its own keychain)"
 	@echo "make open        open app/build/Freefall.app"
 	@echo "make doctor      check permissions, keys and models, with fixes in plain words"
@@ -34,6 +35,14 @@ app-debug:
 
 # The old name: make app is stable now (public #831).
 app-stable: app
+
+# A source build macOS lists apart from an installed Freefall.app: "Freefall Dev",
+# bundle id ai.freefall.app.dev, with its own permissions and settings.
+app-dev:
+	FREEFALL_SIGNING=stable FREEFALL_DEV=1 scripts/install.sh
+
+open-dev:
+	open "$(HOME)/Applications/Freefall Dev.app"
 
 app-adhoc:
 	FREEFALL_SIGNING=adhoc scripts/install.sh
