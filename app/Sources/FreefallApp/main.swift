@@ -86,14 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         u.start()
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = StatusIcon.image(running: false)
-        if AppFlavor.isDev {
-            // A source build next to an installed Freefall: say which one this is.
-            item.length = NSStatusItem.variableLength
-            item.button?.imagePosition = .imageLeading
-            item.button?.attributedTitle = NSAttributedString(string: "DEV", attributes: [
-                .font: NSFont.systemFont(ofSize: 9, weight: .heavy), .baselineOffset: 1,
-            ])
-        }
+        Self.markDev(item)
         item.button?.target = self
         item.button?.action = #selector(togglePopover)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -394,6 +387,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             b.toolTip = "Freefall: hold \(state.companion.talk.display) to talk. Not sending anything."
             b.setAccessibilityLabel("Freefall\(word)")
         }
+        Self.markDev(item)  // each refresh sets the title again: keep DEV in front
+    }
+
+    /// A source build next to an installed Freefall says which one it is:
+    /// a small heavy DEV before the icon's title.
+    static func markDev(_ item: NSStatusItem) {
+        guard AppFlavor.isDev, let b = item.button else { return }
+        let title = NSMutableAttributedString(string: "DEV", attributes: [
+            .font: NSFont.systemFont(ofSize: 9, weight: .heavy), .baselineOffset: 1,
+        ])
+        title.append(NSAttributedString(string: b.title, attributes: [.font: NSFont.menuBarFont(ofSize: 0)]))
+        item.length = NSStatusItem.variableLength
+        b.imagePosition = .imageLeading
+        b.attributedTitle = title
     }
 
     @objc func togglePopover() {
