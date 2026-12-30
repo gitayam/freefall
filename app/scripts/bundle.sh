@@ -19,9 +19,11 @@
 #   FREEFALL_DEV=1 scripts/bundle.sh  "Freefall Dev.app" (bundle id ai.freefall.app.dev,
 #                                      `make app-dev`): a source build that macOS lists
 #                                      apart from an installed Freefall.app, with its
-#                                      own permissions and settings. Keys (Keychain
-#                                      service ai.freefall.app), history, app notes,
-#                                      config and logs are shared; run one at a time.
+#                                      own permissions, settings, brain port (8780)
+#                                      and log folder (~/Library/Logs/Freefall Dev), so
+#                                      both run at once. Keys (Keychain service
+#                                      ai.freefall.app), history, app notes and the
+#                                      config are shared.
 #   FREEFALL_SIGNING=adhoc (the default here, and `make app-adhoc`)
 #                                      ad-hoc signature: every rebuild drops the
 #                                      permissions. The DMG build (scripts/build_dmg.sh)

@@ -624,12 +624,3 @@ if let i = argv.firstIndex(of: "--render-onboarding"), i + 1 < argv.count {
     app.setActivationPolicy(.accessory)
     withExtendedLifetime(delegate) { app.run() }
 }
-
-/// Which build this is: "Freefall Dev" (bundle id ai.freefall.app.dev, from
-/// `make app-dev`) or the app itself. Only the name and the DEV marks differ:
-/// the dev build has its own permissions and settings, and shares History,
-/// the config and the brain with the installed app.
-enum AppFlavor {
-    static let isDev = Bundle.main.bundleIdentifier?.hasSuffix(".dev") == true
-    static let name = isDev ? "Freefall Dev" : "Freefall"
-}

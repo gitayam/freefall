@@ -607,7 +607,7 @@ final class AppState: ObservableObject {
         modeChosen = picked
         driveStepShown = d.bool(forKey: DriveDefault.stepShownKey)
         mode = DriveDefault.startMode(stored: storedMode, chosen: picked, driveConsent: d.bool(forKey: "driveConsent"))
-        brainURL = d.string(forKey: "brainURL") ?? Freefall.defaultBrainURL
+        brainURL = d.string(forKey: "brainURL") ?? AppFlavor.defaultBrainURL
         allowedLANBrainHost = d.string(forKey: "allowedLANBrainHost")
         if let saved = d.string(forKey: "provider") {
             provider = saved
@@ -2294,10 +2294,12 @@ enum HistoryStore {
     static var url: URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Freefall")
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("history.json")
+        return dir.appendingPathComponent(AppFlavor.historyFile)
     }
     static func load() -> [TaskRecord] {
-        guard enabled, let d = try? Data(contentsOf: url) else { return [] }
+        guard enabled else { return [] }
+        if AppFlavor.isDev { AppFlavor.seedDevHistory(at: url) }
+        guard let d = try? Data(contentsOf: url) else { return [] }
         return (try? JSONDecoder().decode([TaskRecord].self, from: d)) ?? []
     }
     static func save(_ t: [TaskRecord], session: String?) {
